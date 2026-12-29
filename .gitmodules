@@ -1,0 +1,6 @@
+[submodule "external/taktwerk"]
+	path = external/taktwerk
+	url = https://github.com/Emre-Balci/taktwerk.git
+[submodule "external/letterwerk"]
+	path = external/letterwerk
+	url = https://github.com/Emre-Balci/letterwerk.git

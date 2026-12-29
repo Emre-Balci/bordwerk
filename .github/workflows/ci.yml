@@ -1,0 +1,44 @@
+# Builds and tests the Linux presets of CMakePresets.json on hosted runners (Windows comes later, DESIGN.md D-6).
+# Submodules: taktwerk and letterwerk, and of letterwerk's own only external/stb (letterwerk reuses bordwerk's taktwerk, and its
+# GUI is not built, so its taktwerk, imgui and glfw are not needed).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [gcc-debug, gcc-release, clang-release, asan, tsan, tidy, gcc-release-32]
+    steps:
+      # Only the first level: of the submodules inside letterwerk, only stb is needed.
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: letterwerk's stb
+        run: git -C external/letterwerk submodule update --init --depth 1 external/stb
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang clang-tidy g++-multilib
+      # The sanitizers of older Clang releases cannot map their shadow memory with the kernel's default
+      # address space randomisation.
+      - name: Lower address space randomisation for the sanitizers
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}

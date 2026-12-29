@@ -1,0 +1,12 @@
+build/
+out/
+.cache/
+compile_commands.json
+*.swp
+.vs/
+.vscode/
+CMakeUserPresets.json
+
+# Local files (test data, scratch work, personal notes): keep them under local/.
+local/
+

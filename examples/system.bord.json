@@ -1,0 +1,30 @@
+{
+  "_comment": "A bord.json for everyday shell tools: run with `bordwerk-run examples/system.bord.json`.",
+  "name": "System",
+  "tagline": "Everyday tools behind one front end",
+  "program": "/bin/sh",
+  "commands": [
+    {"name": "disk", "title": "Disk usage", "summary": "df for the local file systems", "group": "Inspect",
+     "icon": "▤", "args": ["-c", "df -h -x tmpfs -x devtmpfs \"$@\"", "disk"]},
+    {"name": "biggest", "title": "Biggest folders", "summary": "The largest folders under a path", "group": "Inspect",
+     "icon": "⌕", "args": ["-c", "du -xh --max-depth=1 \"${1#--path=}\" 2>/dev/null | sort -rh | head -n 20", "biggest"],
+     "params": [{"name": "path", "title": "Folder", "kind": "path", "default": "/var", "required": true}]},
+    {"name": "ping", "title": "Ping a host", "summary": "Four pings", "group": "Network", "icon": "↯",
+     "args": ["-c", "ping -c 4 \"${1#--host=}\"", "ping"],
+     "params": [{"name": "host", "title": "Host", "kind": "text", "default": "localhost", "required": true}]}
+  ],
+  "metrics": [
+    {"name": "load", "title": "Load (1 min)", "kind": "value", "warn_at": 4, "bad_at": 8, "period_ms": 2000,
+     "args": ["-c", "cut -d' ' -f1 /proc/loadavg"]},
+    {"name": "root.used", "title": "/ used", "unit": "%", "kind": "gauge", "min": 0, "max": 100,
+     "warn_at": 85, "bad_at": 95, "period_ms": 10000, "args": ["-c", "df --output=pcent / | tail -n 1"]},
+    {"name": "uptime", "title": "Uptime", "kind": "text", "period_ms": 60000, "args": ["-c", "uptime -p"]}
+  ],
+  "file_actions": [
+    {"name": "count", "title": "Count lines", "applies": "files", "confirm": false, "args": ["-c", "wc -l \"$@\"", "count"]}
+  ],
+  "milestones": [
+    {"name": "inspector", "title": "Inspector", "description": "Check disk usage three times", "badge": "★",
+     "kind": "command_runs", "target": "disk", "threshold": 3}
+  ]
+}
