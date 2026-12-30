@@ -21,7 +21,8 @@ namespace bord::log {
 class WallClock final {
 public:
     /// The epoch at monotonic time zero: a placeholder until a real anchor is set.
-    constexpr WallClock() noexcept = default;
+    /// Not `= default`: chrono types are not noexcept in the C++ library of GCC 9, which would then delete it.
+    constexpr WallClock() noexcept {}  // NOLINT(modernize-use-equals-default,hicpp-use-equals-default): above
     /// The anchor: Unix time @p anchor_unix_ms corresponds to monotonic time @p anchor.
     constexpr WallClock(const std::int64_t anchor_unix_ms, const takt::TimePoint anchor) noexcept
         : anchor_unix_ms_{anchor_unix_ms}, anchor_{anchor} {}
