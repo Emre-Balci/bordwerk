@@ -36,6 +36,8 @@
 #include "bord/ui/text_input.hpp"
 
 namespace bord::app {
+
+static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
 namespace {
 
 using namespace std::chrono_literals;
@@ -956,6 +958,7 @@ private:
                 if ((event.type == term::EventType::kKey) &&
                     ((event.key == term::Key::kUp) || (event.key == term::Key::kDown) ||
                      (event.key == term::Key::kPageUp) || (event.key == term::Key::kPageDown))) {
+                    // Ignored: the last one asked.
                     static_cast<void>(ui::list_navigate(pane.list, event, pane.view.size(), pane.list_view));
                 }
                 break;
@@ -1084,7 +1087,7 @@ private:
                 return;
             }
         }
-        static_cast<void>(ui::list_navigate(bookmark_list_, event, marks.size(), bookmark_view_));
+        static_cast<void>(ui::list_navigate(bookmark_list_, event, marks.size(), bookmark_view_));  // the last one asked
     }
 
     void actions_event(App& app, const term::Event& event) noexcept {
@@ -1100,6 +1103,7 @@ private:
                 return;
             }
         }
+        // Ignored: the last one asked.
         static_cast<void>(ui::list_navigate(action_list_, event, action_indices_.size(), action_view_));
     }
 
@@ -1110,7 +1114,7 @@ private:
             app.toast(std::string{kReadOnlyText}, ToastKind::kWarn);
             return;
         }
-        Pane& pane{active()};
+        const Pane& pane{active()};
         if (op == Op::kMkdir) {
             input_.set_text("");
             input_op_ = Op::kMkdir;
@@ -1405,7 +1409,7 @@ private:
     static void draw_rows(ui::Canvas& table, const Pane& pane, const ui::Theme& theme, const bool focused) noexcept {
         const bool old{pane.shows_old_rows()};
         if (pane.loading && pane.entries.empty() && !old) {
-            static_cast<void>(table.text(1U, 1U, "Loading\xE2\x80\xA6", theme.muted));
+            static_cast<void>(table.text(1U, 1U, "Loading\xE2\x80\xA6", theme.muted));  // what is outside is cut off
         } else {
             const std::array<ui::TableColumn, 3> columns{
                 ui::TableColumn{"Name", ui::Constraint::flex(), ui::Align::kLeft},
@@ -1424,6 +1428,7 @@ private:
             ui::draw_table(table, old ? pane.old_list : pane.list, takt::Span<const ui::TableColumn>{columns},
                            takt::Span<const std::vector<std::string>>{rows}, theme, focused, sort);
             if (!pane.error.empty()) {
+                // Ignored: what is outside is cut off.
                 static_cast<void>(table.text(1U, 2U, ui::fit_text(pane.error, clamp16(table.width() - 2U)), theme.bad));
             }
         }
@@ -1447,21 +1452,21 @@ private:
         const std::uint16_t bottom{static_cast<std::uint16_t>(inner.height() - 1U)};
         const bool show_filter{focused && (filtering_ || !pane.filter.empty())};
         if (show_filter) {
-            static_cast<void>(inner.text(0U, bottom, "/", theme.accent));
+            static_cast<void>(inner.text(0U, bottom, "/", theme.accent));  // what is outside is cut off
             auto field_width{static_cast<std::uint16_t>(inner.width() - 1U)};
             const std::string marked{" " + std::to_string(pane.marks.size()) + " marked"};
             if (!pane.marks.empty() && ((marked.size() + kMinFilterWidth) <= field_width)) {
                 // Marks the filter hides count too, so their number stays in sight.
                 field_width = static_cast<std::uint16_t>(field_width - marked.size());
                 const auto marked_x{static_cast<std::uint16_t>(1U + field_width)};
-                static_cast<void>(inner.text(marked_x, bottom, marked, theme.muted));
+                static_cast<void>(inner.text(marked_x, bottom, marked, theme.muted));  // what is outside is cut off
             }
             ui::Canvas field{inner.sub(ui::Rect{1U, bottom, field_width, 1U})};
             if (filtering_) {
                 const std::uint16_t cx{filter_input_.draw(field, theme, "filter")};
                 app.show_cursor(static_cast<std::uint16_t>(field.area().x + cx), field.area().y);
             } else {
-                static_cast<void>(field.text(0U, 0U, pane.filter, theme.text));
+                static_cast<void>(field.text(0U, 0U, pane.filter, theme.text));  // what is outside is cut off
             }
         } else {
             inner.text_aligned(bottom, footer_text(pane, read_only_), theme.muted, ui::Align::kLeft);
@@ -1495,6 +1500,7 @@ private:
             preview_->sprite.draw(inner, x, y, 0U);
         } else {
             for (std::size_t i{0U}; (i < preview_->lines.size()) && (i < inner.height()); ++i) {
+                // Ignored: what is outside is cut off.
                 static_cast<void>(inner.text(0U, clamp16(i), preview_->lines[i], theme.text));
             }
         }
@@ -1509,6 +1515,7 @@ private:
                 for (const std::string& b : confirm_buttons_) {
                     buttons.emplace_back(b);
                 }
+                // Ignored: what it returns is for scrolling and for the mouse.
                 static_cast<void>(ui::draw_dialog(canvas, confirm_title_, confirm_message_,
                                                   takt::Span<const std::string_view>{buttons}, dialog_, theme));
                 break;

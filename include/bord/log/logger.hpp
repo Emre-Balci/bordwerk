@@ -33,6 +33,10 @@
 
 namespace bord::log {
 
+static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
+static_assert(std::atomic<Level>::is_always_lock_free);
+static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
+
 /// One log call on its way from a producer to the draining thread: taktwerk's record (time, format, arguments) and
 /// the level. Trivially copyable. base.level is not used (it stays kDebug).
 ///
@@ -92,7 +96,7 @@ public:
     /// Queues a record of @p level with the current MonotonicClock time. @p format must be a string literal.
     /// @pre format != nullptr
     template <typename... Args>
-    void log(const Level level, const char* const format, const Args&... args) noexcept {
+    void log(const Level level, const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         static_assert(sizeof...(Args) <= takt::kMaxLogArguments, "a record holds at most kMaxLogArguments");
         if (enabled(level)) {
             push(takt::MonotonicClock::now(), level, format, args...);
@@ -102,7 +106,7 @@ public:
     /// Like log(), with a time the caller already has (deterministic tests, a cycle's own timestamp).
     template <typename... Args>
     void log_at(const takt::TimePoint time, const Level level, const char* const format,
-                const Args&... args) noexcept {
+                const Args&... args) noexcept TAKT_NONBLOCKING {
         static_assert(sizeof...(Args) <= takt::kMaxLogArguments, "a record holds at most kMaxLogArguments");
         if (enabled(level)) {
             push(time, level, format, args...);
@@ -110,27 +114,27 @@ public:
     }
 
     template <typename... Args>
-    void trace(const char* const format, const Args&... args) noexcept {
+    void trace(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kTrace, format, args...);
     }
     template <typename... Args>
-    void debug(const char* const format, const Args&... args) noexcept {
+    void debug(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kDebug, format, args...);
     }
     template <typename... Args>
-    void info(const char* const format, const Args&... args) noexcept {
+    void info(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kInfo, format, args...);
     }
     template <typename... Args>
-    void warn(const char* const format, const Args&... args) noexcept {
+    void warn(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kWarn, format, args...);
     }
     template <typename... Args>
-    void error(const char* const format, const Args&... args) noexcept {
+    void error(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kError, format, args...);
     }
     template <typename... Args>
-    void fatal(const char* const format, const Args&... args) noexcept {
+    void fatal(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(Level::kFatal, format, args...);
     }
 

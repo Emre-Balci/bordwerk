@@ -1,0 +1,23 @@
+# Violations of bordwerk. The shared ones are in hemmwerk/defaults/violations.toml, which also explains the format.
+
+[[violation]]
+check = "tests"
+arguments = ["gate-gcc-release"]
+what = "test that fails"
+append = "tests/log/test_level.cpp"
+code = '''
+TEST_CASE(planted) {
+    CHECK(bord::log::detect_level("error: planted", bord::log::Level::kInfo) == bord::log::Level::kInfo);
+}
+'''
+expect = 'bord_tests\.log fails in the gate-gcc-release build'
+
+[[violation]]
+check = "fuzz"
+arguments = ["--seconds", "30"]
+commit = true
+what = "missing length check for a character that is cut off"
+replace = "src/log/text.cpp"
+find = "if ((text.size() - position) < expected) {"
+code = "if (text.empty()) {"
+expect = 'fuzz/fuzz_log_text\.cpp: .*; repeat it with fuzz_log_text'

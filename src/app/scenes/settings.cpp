@@ -205,7 +205,7 @@ private:
             }
         }
         index = forward ? ((index + 1U) % themes.size()) : ((index + themes.size() - 1U) % themes.size());
-        static_cast<void>(app.set_theme(themes[index].name));
+        static_cast<void>(app.set_theme(themes[index].name));  // a name from the list of themes
     }
 
     void change(App& app, const bool forward) noexcept {

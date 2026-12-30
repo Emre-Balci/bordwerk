@@ -114,9 +114,11 @@ void takt_sink(const char* const text, const std::size_t length, void* const con
     const std::string_view line{strip_line_ending(input)};
     CommonLine parsed{};
     if (takt::is_ok(parse_common_line(line, parsed))) {
+        // Ignored: a full inbox counts what it drops.
         static_cast<void>(bridge.inbox->push(parsed.level, bridge.clock->to_unix_ms(parsed.time), parsed.message));
     } else {
         const std::int64_t now_ms{bridge.clock->to_unix_ms(takt::MonotonicClock::now())};
+        // Ignored: a full inbox counts what it drops.
         static_cast<void>(bridge.inbox->push(detect_level(line, Level::kInfo), now_ms, line));
     }
 }

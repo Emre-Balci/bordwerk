@@ -10,18 +10,31 @@ option(BORD_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(BORD_WARNINGS_AS_ERRORS "Treat warnings as errors in bordwerk's own code" ${PROJECT_IS_TOP_LEVEL})
 option(BORD_ENABLE_CLANG_TIDY "Run clang-tidy on bordwerk's own targets (external/ is not checked)" OFF)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# The merge gate in the submodule hemmwerk builds everything with its own frozen flags. It turns this on itself
+# (gate/gate.toml); no other build needs the submodule.
+option(BORD_HEMMWERK "Build with the frozen flags of the merge gate, for its checks" OFF)
+
+if(NOT BORD_HEMMWERK)  # the frozen flags contain -std=c++17
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+if(NOT BORD_HEMMWERK AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
 if(MSVC)
     # takt::options turns exceptions and RTTI off; drop CMake's defaults to avoid cl's warning D9025.
     string(REGEX REPLACE "(^| )/(EHsc|GR)( |$)" " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
+# The options that every target of bordwerk links: taktwerk's compiler policy, or the flags of the merge gate.
+set(BORD_OPTIONS takt::options bord_warnings)
+set(BORD_TEST_OPTIONS ${BORD_OPTIONS})
+if(BORD_HEMMWERK)
+    include(cmake/BordHemmwerk.cmake)
 endif()
 
 # --- taktwerk: the foundation library (git submodule) -------------------------------------------------
@@ -37,7 +50,11 @@ else()
     set(TAKT_BUILD_EXAMPLES OFF)
     set(TAKT_INSTALL OFF)
     set(TAKT_BUILD_NET OFF)
-    add_subdirectory(external/taktwerk)
+    if(BORD_HEMMWERK)
+        bord_add_taktwerk_for_gate()
+    else()
+        add_subdirectory(external/taktwerk)
+    endif()
 endif()
 # Where that taktwerk is: the tests use its harness.
 get_target_property(BORD_TAKT_DIR takt::base SOURCE_DIR)
@@ -76,7 +93,9 @@ if(NOT TARGET letter::core)
     add_subdirectory(external/letterwerk)
     # letterwerk's option reaches only a taktwerk that letterwerk adds itself, so what holds for bordwerk's code is said here.
     get_target_property(bord_letter_core letter::core ALIASED_TARGET)
-    target_link_libraries(${bord_letter_core} PRIVATE bord_warnings)
+    if(NOT BORD_HEMMWERK)
+        target_link_libraries(${bord_letter_core} PRIVATE bord_warnings)
+    endif()
 endif()
 
 find_package(Threads REQUIRED)
@@ -147,7 +166,7 @@ target_compile_features(bord PUBLIC cxx_std_17)
 # letterwerk stays private: no public header of bordwerk includes one of its headers (tests/check_layering).
 target_link_libraries(bord
     PUBLIC takt::takt Threads::Threads
-    PRIVATE takt::options bord_warnings letter::core)
+    PRIVATE ${BORD_OPTIONS} letter::core)
 bord_enable_clang_tidy(bord)
 
 if(BORD_BUILD_DEMO)
@@ -159,4 +178,12 @@ endif()
 if(BORD_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+if(BORD_HEMMWERK AND PROJECT_IS_TOP_LEVEL)
+    # What the gate checks as code that ships. The demo is an example.
+    add_custom_target(product DEPENDS bord bordwerk-run)
+    if(RT_BUILD_FUZZERS)
+        add_subdirectory(fuzz)
+    endif()
 endif()

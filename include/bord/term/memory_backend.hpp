@@ -16,6 +16,9 @@
 
 namespace bord::term {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+static_assert(std::atomic<int>::is_always_lock_free);
+
 /// Not thread-safe except wake() (an atomic flag). read() never sleeps: with no scripted input it returns kOk and
 /// no bytes at once, so a test loop runs as fast as it is driven.
 class MemoryBackend final : public Backend {

@@ -55,7 +55,7 @@ public:
     /// either way). @return kOk, kNotRunning before start(), kNotSupported for a backend without a mouse (this
     /// default), or what writing the sequence returned.
     [[nodiscard]] virtual takt::Status set_mouse(bool on) noexcept {
-        static_cast<void>(on);
+        static_cast<void>(on);  // for backends without this
         return takt::Status::kNotSupported;
     }
 

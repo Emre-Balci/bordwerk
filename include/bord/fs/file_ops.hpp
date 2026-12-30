@@ -24,6 +24,8 @@
 
 namespace bord::fs {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 enum class EntryType : std::uint8_t { kFile, kDirectory, kSymlink, kOther };
 
 struct Entry final {

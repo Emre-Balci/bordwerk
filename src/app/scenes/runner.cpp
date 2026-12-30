@@ -168,6 +168,7 @@ public:
             draw_run(app, canvas);
             if (leaving_) {
                 const std::array<std::string_view, 2U> buttons{"Stay", "Cancel it and leave"};
+                // Ignored: what it returns is for scrolling and for the mouse.
                 static_cast<void>(ui::draw_dialog(canvas, command_->title + " is still running",
                                                   "Leaving this screen cancels it.",
                                                   takt::Span<const std::string_view>{buttons.data(), buttons.size()},
@@ -177,6 +178,7 @@ public:
             draw_form(app, canvas);
             if (stage_ == Stage::kConfirm) {
                 const std::array<std::string_view, 2U> buttons{"Run", "Cancel"};
+                // Ignored: what it returns is for scrolling and for the mouse.
                 static_cast<void>(ui::draw_dialog(canvas, "Run " + command_->title + "?", command_->summary,
                                                   takt::Span<const std::string_view>{buttons.data(), buttons.size()},
                                                   dialog_, app.theme()));

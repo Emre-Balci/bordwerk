@@ -25,6 +25,8 @@ namespace bord::term {
 
 namespace {
 
+static_assert(std::atomic<int>::is_always_lock_free);
+
 constexpr std::size_t kSignalCount{9U};
 // The signals in the order of State::previous: the resize; the requests to end (quit_handler); the fatal ones
 // (fatal_handler).
@@ -57,19 +59,19 @@ struct State final {
 
 // Deviation (MISRA C++:2023 Rule 6.7.2, global variables): signal handlers cannot receive context, so the started
 // Terminal's state lives at file scope. Written by start()/stop() on the owning thread only.
-State g_state{};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+State g_state{};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 // Deviation (MISRA C++:2023 Rule 6.7.2): written by the SIGWINCH handler, read by take_resize().
-volatile std::sig_atomic_t g_resized{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+volatile std::sig_atomic_t g_resized{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 // Deviation (MISRA C++:2023 Rule 6.7.2): written by quit_handler, read and cleared by take_termination().
-volatile std::sig_atomic_t g_quit_signal{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+volatile std::sig_atomic_t g_quit_signal{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 // Deviation (MISRA C++:2023 Rule 6.7.2): how many requests to end arrived since start(); never cleared by
 // take_termination(), so a second request ends the process even after the App took the first.
-volatile std::sig_atomic_t g_quit_requests{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+volatile std::sig_atomic_t g_quit_requests{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 // Deviation (MISRA C++:2023 Rule 6.7.2): the first of these requests and its second on the monotonic clock.
-volatile std::sig_atomic_t g_first_quit{0};         // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-volatile std::sig_atomic_t g_first_quit_second{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+volatile std::sig_atomic_t g_first_quit{0};         // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
+volatile std::sig_atomic_t g_first_quit_second{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 // The self-pipe's write end: read by wake() from any thread and by handlers; -1 when not started.
-std::atomic<int> g_pipe_write{-1};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<int> g_pipe_write{-1};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): for the signal handlers
 
 /// Writes one byte to the self-pipe; a full pipe (EAGAIN) already means "wake up", so errors are ignored.
 void poke_pipe() noexcept {
@@ -106,7 +108,7 @@ void resize_handler(const int /*signal_number*/) noexcept {
 /// The second on the monotonic clock (async-signal-safe).
 [[nodiscard]] std::sig_atomic_t current_second() noexcept {
     timespec now{};
-    static_cast<void>(::clock_gettime(CLOCK_MONOTONIC, &now));
+    static_cast<void>(::clock_gettime(CLOCK_MONOTONIC, &now));  // it cannot fail for this clock
     return static_cast<std::sig_atomic_t>(now.tv_sec);
 }
 
@@ -144,9 +146,9 @@ void quit_handler(const int signal_number) noexcept {
     }
     Terminal::emergency_restore();
     struct sigaction action {};
-    static_cast<void>(::sigemptyset(&action.sa_mask));
+    static_cast<void>(::sigemptyset(&action.sa_mask));  // it cannot fail
     action.sa_handler = SIG_DFL;  // NOLINT(cppcoreguidelines-pro-type-union-access): as above
-    static_cast<void>(::sigaction(signal_number, &action, nullptr));
+    static_cast<void>(::sigaction(signal_number, &action, nullptr));  // it only fails for a bad signal number
     // SA_NODEFER is set, so the re-raised signal is delivered at once, with the default action: the process ends.
     static_cast<void>(::raise(signal_number));
 }
@@ -155,6 +157,7 @@ void fatal_handler(const int signal_number) noexcept {
     Terminal::emergency_restore();
     for (std::size_t i{kFirstFatal}; i < kSignalCount; ++i) {
         if (kSignals[i] == signal_number) {
+            // Ignored: it only fails for a bad signal number.
             static_cast<void>(::sigaction(signal_number, &g_state.previous[i], nullptr));
         }
     }
@@ -186,7 +189,7 @@ bool restore_handlers(const bool quiet_hangup) noexcept {
 bool install_handlers() noexcept {
     for (std::size_t i{0U}; i < kSignalCount; ++i) {
         struct sigaction action {};
-        static_cast<void>(::sigemptyset(&action.sa_mask));
+        static_cast<void>(::sigemptyset(&action.sa_mask));  // it cannot fail
         if (i == 0U) {
             action.sa_handler = &resize_handler;
             action.sa_flags = 0;
@@ -198,7 +201,7 @@ bool install_handlers() noexcept {
             action.sa_flags = SA_NODEFER;
         }
         if (::sigaction(kSignals[i], &action, &g_state.previous[i]) != 0) {
-            static_cast<void>(restore_handlers(false));
+            static_cast<void>(restore_handlers(false));  // start() fails already
             return false;
         }
         g_state.installed[i] = true;
@@ -207,7 +210,7 @@ bool install_handlers() noexcept {
 }
 
 bool make_pipe(int& read_fd, int& write_fd) noexcept {
-    int fds[2]{-1, -1};  // NOLINT(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays)
+    int fds[2]{-1, -1};  // NOLINT(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays): POSIX takes one
 #ifdef __linux__
     if (::pipe2(fds, O_NONBLOCK | O_CLOEXEC) != 0) {
         return false;
@@ -219,8 +222,8 @@ bool make_pipe(int& read_fd, int& write_fd) noexcept {
     for (const int fd : fds) {
         const int flags{::fcntl(fd, F_GETFL)};
         if ((flags < 0) || (::fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0) || (::fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)) {
-            static_cast<void>(::close(fds[0]));
-            static_cast<void>(::close(fds[1]));
+            static_cast<void>(::close(fds[0]));  // nothing was written through it, or it is given up
+            static_cast<void>(::close(fds[1]));  // nothing was written through it, or it is given up
             return false;
         }
     }
@@ -277,14 +280,14 @@ void Terminal::end_quiet_hangup() noexcept {
     const bool ours{quiet_hangup_ && (::sigaction(SIGHUP, nullptr, &now) == 0) && (now.sa_handler == SIG_IGN)};
     quiet_hangup_ = false;
     if (ours) {  // the host may have set one of its own meanwhile
-        static_cast<void>(::signal(SIGHUP, SIG_DFL));
+        static_cast<void>(::signal(SIGHUP, SIG_DFL));  // it only fails for a bad signal number
     }
 }
 
 void Terminal::end_process() noexcept {
     if (window_gone_ && quiet_hangup_) {
         end_quiet_hangup();
-        static_cast<void>(::raise(SIGHUP));
+        static_cast<void>(::raise(SIGHUP));  // if it fails, the App waits for its jobs
     }
 }
 
@@ -332,8 +335,8 @@ takt::Status Terminal::start() noexcept {
         leave += "\x1b[?1049l";
     }
     if (leave.size() > kLeaveCapacity) {
-        static_cast<void>(::close(pipe_read));
-        static_cast<void>(::close(pipe_write));
+        static_cast<void>(::close(pipe_read));  // nothing was written through it, or it is given up
+        static_cast<void>(::close(pipe_write));  // nothing was written through it, or it is given up
         return takt::Status::kSystemError;
     }
 
@@ -362,13 +365,13 @@ takt::Status Terminal::start() noexcept {
 
     bool ok{install_handlers()};
     if (ok && (::tcsetattr(options_.input_fd, TCSAFLUSH, &raw) != 0)) {
-        static_cast<void>(restore_handlers(false));
+        static_cast<void>(restore_handlers(false));  // start() fails already
         ok = false;
     }
     if (!ok) {
         g_pipe_write.store(-1);
-        static_cast<void>(::close(pipe_read));
-        static_cast<void>(::close(pipe_write));
+        static_cast<void>(::close(pipe_read));  // nothing was written through it, or it is given up
+        static_cast<void>(::close(pipe_write));  // nothing was written through it, or it is given up
         state.pipe_read = -1;
         return takt::Status::kSystemError;
     }
@@ -393,16 +396,17 @@ void Terminal::stop() noexcept {
     if (state.active) {
         state.active = false;
         write_best_effort(state.output_fd, state.leave.data(), state.leave_size);
+        // Ignored: a terminal that is gone needs no restoring.
         static_cast<void>(::tcsetattr(state.input_fd, TCSADRAIN, &state.saved));
     }
     window_gone_ = input_ended_ || (g_first_quit == SIGHUP);
     quiet_hangup_ = restore_handlers(input_ended_ || (g_first_quit != 0));
     const int pipe_write{g_pipe_write.exchange(-1)};
     if (pipe_write >= 0) {
-        static_cast<void>(::close(pipe_write));
+        static_cast<void>(::close(pipe_write));  // nothing was written through it, or it is given up
     }
     if (state.pipe_read >= 0) {
-        static_cast<void>(::close(state.pipe_read));
+        static_cast<void>(::close(state.pipe_read));  // nothing was written through it, or it is given up
         state.pipe_read = -1;
     }
 }
@@ -426,7 +430,7 @@ takt::Status Terminal::read(std::string& out, const takt::Duration timeout) noex
         return takt::Status::kNotRunning;
     }
     const int wait_ms{timeout_ms(timeout)};
-    struct pollfd fds[2]{};  // NOLINT(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays)
+    struct pollfd fds[2]{};  // NOLINT(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays): POSIX takes one
     fds[0].fd = options_.input_fd;
     fds[0].events = POLLIN;
     fds[1].fd = g_state.pipe_read;
@@ -501,7 +505,7 @@ takt::Status Terminal::write(const std::string_view bytes) noexcept {
             struct pollfd out_fd {};
             out_fd.fd = options_.output_fd;
             out_fd.events = POLLOUT;
-            static_cast<void>(::poll(&out_fd, 1U, kWritePollMs));
+            static_cast<void>(::poll(&out_fd, 1U, kWritePollMs));  // the next write says whether it helped
             continue;
         }
         return write_status(error);
@@ -542,7 +546,7 @@ void Terminal::emergency_restore() noexcept {
     }
     state.active = false;
     write_best_effort(state.output_fd, state.leave.data(), state.leave_size);
-    static_cast<void>(::tcsetattr(state.input_fd, TCSANOW, &state.saved));
+    static_cast<void>(::tcsetattr(state.input_fd, TCSANOW, &state.saved));  // a terminal that is gone needs no restoring
 }
 
 }  // namespace bord::term

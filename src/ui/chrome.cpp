@@ -39,6 +39,7 @@ void draw_tabs(Canvas& canvas, const takt::Span<const std::string_view> titles, 
     std::uint32_t x{0U};
     for (std::size_t i{0U}; (i < titles.size()) && (x < canvas.width()); ++i) {
         if (i > 0U) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(canvas.put(static_cast<std::uint16_t>(x), 0U, U'│', theme.border));
             ++x;
             if (x >= canvas.width()) {
@@ -99,9 +100,10 @@ void draw_scroll_marks(Canvas& canvas, const std::uint16_t top, const ScrollStat
     }
     const auto x{static_cast<std::uint16_t>(canvas.width() - 1U)};
     if (state.first > 0U) {
-        static_cast<void>(canvas.put(x, top, U'▲', theme.accent));
+        static_cast<void>(canvas.put(x, top, U'▲', theme.accent));  // what is outside is cut off
     }
     if (state.first < state.end) {
+        // Ignored: what is outside is cut off.
         static_cast<void>(canvas.put(x, clamp16(top + state.page - 1U), U'▼', theme.accent));
     }
 }
@@ -159,6 +161,7 @@ bool draw_buttons(Canvas& canvas, const std::uint16_t y, const std::vector<std::
     if (text_width > width) {
         return false;
     }
+    // Ignored: what is outside is cut off.
     static_cast<void>(canvas.text(clamp16((width - text_width) / 2U), y, text, theme.selection));
     return true;
 }
@@ -177,7 +180,7 @@ Rect draw_dialog(Canvas& canvas, const std::string_view title, const std::string
     state.shown = false;
     const std::uint16_t least{static_cast<std::uint16_t>(message.empty() ? 3U : 4U)};
     if ((cw < 5U) || (ch < least)) {  // no room for the border, a line of the text and the buttons
-        static_cast<void>(canvas.text(0U, 0U, fit_text(kTooSmall, cw), theme.warn));
+        static_cast<void>(canvas.text(0U, 0U, fit_text(kTooSmall, cw), theme.warn));  // what is outside is cut off
         return Rect{};
     }
     std::vector<std::string> lines;
@@ -203,6 +206,7 @@ Rect draw_dialog(Canvas& canvas, const std::string_view title, const std::string
     const std::size_t room{(inner.height() > 0U) ? (inner.height() - std::size_t{1U}) : 0U};  // the buttons take a row
     state.text.fit(lines.size(), room);
     for (std::size_t i{0U}; (i < room) && ((state.text.first + i) < lines.size()); ++i) {
+        // Ignored: what is outside is cut off.
         static_cast<void>(inner.text(1U, clamp16(i), lines[state.text.first + i], theme.text));
     }
     if (room > 0U) {
@@ -211,6 +215,7 @@ Rect draw_dialog(Canvas& canvas, const std::string_view title, const std::string
     const auto last{static_cast<std::uint16_t>(inner.height() - 1U)};
     state.shown = draw_buttons(inner, last, button_texts, state.selected, buttons_width, theme);
     if (!state.shown) {
+        // Ignored: what is outside is cut off.
         static_cast<void>(inner.text(0U, last, fit_text(kTooSmall, inner.width()), theme.warn));
     }
     return box;
@@ -229,13 +234,14 @@ void draw_card(Canvas& canvas, const Rect& r, const CardInfo& card, const float 
     if (card.icon != 0U) {
         const std::uint16_t w{term::codepoint_width(card.icon)};
         const std::uint16_t x{static_cast<std::uint16_t>((inner.width() > w) ? ((inner.width() - w) / 2U) : 0U)};
-        static_cast<void>(inner.put(x, 0U, card.icon, theme.accent));
+        static_cast<void>(inner.put(x, 0U, card.icon, theme.accent));  // what is outside is cut off
     }
     term::Style bold{theme.text};
     bold.attrs = static_cast<std::uint8_t>(bold.attrs | term::attr::kBold);
     inner.text_aligned(1U, card.title, bold, Align::kCenter);
     inner.text_aligned(2U, card.subtitle, theme.muted, Align::kCenter);
     if ((card.badge != 0U) && (r.width >= 3U) && (r.height >= 1U)) {
+        // Ignored: what is outside is cut off.
         static_cast<void>(canvas.put(static_cast<std::uint16_t>(r.x + r.width - 2U), r.y, card.badge, theme.accent));
     }
 }
@@ -256,12 +262,12 @@ void draw_bar(Canvas& canvas, const std::uint16_t y, const std::string_view left
     const std::size_t center_start{(width > cw) ? ((width - cw) / 2U) : 0U};
     const std::size_t center_limit{show_right ? (right_start - 1U) : width};
     const bool show_center{(cw > 0U) && (center_start >= left_end) && ((center_start + cw) <= center_limit)};
-    static_cast<void>(canvas.text(0U, y, fit_text(left, clamp16(width)), theme.hud));
+    static_cast<void>(canvas.text(0U, y, fit_text(left, clamp16(width)), theme.hud));  // what is outside is cut off
     if (show_center) {
-        static_cast<void>(canvas.text(clamp16(center_start), y, center, theme.hud));
+        static_cast<void>(canvas.text(clamp16(center_start), y, center, theme.hud));  // what is outside is cut off
     }
     if (show_right) {
-        static_cast<void>(canvas.text(clamp16(right_start), y, right, theme.hud));
+        static_cast<void>(canvas.text(clamp16(right_start), y, right, theme.hud));  // what is outside is cut off
     }
 }
 

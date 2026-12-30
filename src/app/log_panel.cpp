@@ -249,7 +249,7 @@ void LogPanel::scroll_to_current(const log::LogStore& store, const std::uint16_t
 
 void LogPanel::toggle_level(const std::size_t index) noexcept {
     if (index < log::kLevelCount) {
-        filter_.levels[index] = !filter_.levels[index];  // NOLINT(cppcoreguidelines-pro-bounds-constant-array-index)
+        filter_.levels[index] = !filter_.levels[index];  // NOLINT(cppcoreguidelines-pro-bounds-constant-array-index): checked above
         filters_changed();
     }
 }
@@ -617,6 +617,7 @@ void LogPanel::draw_header(ui::Canvas& canvas, const log::LogStore& store, const
         const std::string dropped{" " + std::to_string(store.dropped()) + " dropped "};
         const auto dropped_width{static_cast<std::uint16_t>(term::text_width(dropped))};
         if ((x + dropped_width + 2U) <= width) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(put(canvas, static_cast<std::uint16_t>(width - dropped_width - 1U), 0U, dropped,
                                   theme.warn));
         }
@@ -650,7 +651,7 @@ void LogPanel::draw_lines(ui::Canvas& canvas, const log::LogStore& store, const 
             ++x;
         }
         const std::string_view name{log::to_string(line.level)};
-        static_cast<void>(put(canvas, x, y, name, level_style(theme, line.level)));
+        static_cast<void>(put(canvas, x, y, name, level_style(theme, line.level)));  // what is outside is cut off
         x = message_x(width);
         if (x >= width) {
             continue;
@@ -658,6 +659,7 @@ void LogPanel::draw_lines(ui::Canvas& canvas, const log::LogStore& store, const 
         const ui::Rect area{x, y, static_cast<std::uint16_t>(width - x), 1U};
         const std::size_t end{view_.column + area.width};
         view_.beyond = std::max(view_.beyond, std::max(term::text_width(line.text), end) - end);
+        // Ignored: what is outside is cut off.
         static_cast<void>(put(canvas, x, y, ui::slice_text(line.text, view_.column, area.width),
                               message_style(theme, line.level)));
         if (search.empty() || !matched_.contains(number)) {
@@ -670,6 +672,7 @@ void LogPanel::draw_lines(ui::Canvas& canvas, const log::LogStore& store, const 
         mark_matches(canvas, line.text, area, current, theme);
     }
     if (!view_.follow && ((first + page) < count) && (width >= kMoreWidth)) {
+        // Ignored: what is outside is cut off.
         static_cast<void>(put(canvas, static_cast<std::uint16_t>(width - kMoreWidth),
                               static_cast<std::uint16_t>(rows - 1U), kMore, theme.accent));
     }
@@ -715,7 +718,7 @@ void LogPanel::draw_prompt(App& app, ui::Canvas& canvas, const std::uint16_t y, 
         const bool asks{prompt_ == Prompt::kOverwrite};
         const std::string text{asks ? around_path("Overwrite ", export_path_, "? y/n", room)
                                     : around_path("Writing ", export_path_, "…", room)};
-        static_cast<void>(put(canvas, 1U, y, text, asks ? theme.warn : theme.muted));
+        static_cast<void>(put(canvas, 1U, y, text, asks ? theme.warn : theme.muted));  // what is outside is cut off
         return;
     }
     std::string label{};

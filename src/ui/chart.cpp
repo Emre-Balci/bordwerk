@@ -110,11 +110,11 @@ void draw_gauge(Canvas& canvas, const std::uint16_t y, const float ratio, const 
     for (std::uint32_t x{0U}; x < width; ++x) {
         const std::uint16_t cx{static_cast<std::uint16_t>(x)};
         if (x < full) {
-            static_cast<void>(canvas.put(cx, y, kHorizontal[7U], fill));
+            static_cast<void>(canvas.put(cx, y, kHorizontal[7U], fill));  // what is outside is cut off
         } else if ((x == full) && (part > 0U)) {
-            static_cast<void>(canvas.put(cx, y, kHorizontal[part - 1U], partial));
+            static_cast<void>(canvas.put(cx, y, kHorizontal[part - 1U], partial));  // what is outside is cut off
         } else {
-            static_cast<void>(canvas.put(cx, y, U' ', empty));
+            static_cast<void>(canvas.put(cx, y, U' ', empty));  // what is outside is cut off
         }
     }
     if (label.empty()) {
@@ -158,13 +158,14 @@ void draw_sparkline(Canvas& canvas, const std::uint16_t y, const takt::Span<cons
         const float v{values[first + i]};
         const std::uint16_t cx{static_cast<std::uint16_t>(offset + i)};
         if (std::isnan(v)) {
-            static_cast<void>(canvas.put(cx, y, U' ', style));
+            static_cast<void>(canvas.put(cx, y, U' ', style));  // what is outside is cut off
             continue;
         }
         std::uint32_t level{0U};
         if (span > 0.0F) {
             level = takt::saturating_round<std::uint32_t>(clamp01((v - lo) / span) * 7.0F);
         }
+        // Ignored: what is outside is cut off.
         static_cast<void>(canvas.put(cx, y, kVertical[std::min<std::uint32_t>(level, 7U)], style));
     }
 }
@@ -181,6 +182,7 @@ void draw_column(Canvas& canvas, const std::uint32_t x0, const std::uint16_t bar
         const char32_t glyph{(k < full) ? kVertical[7U] : kVertical[part - 1U]};
         const std::uint16_t cy{static_cast<std::uint16_t>(rows - 1U - k)};
         for (std::uint32_t dx{0U}; dx < bar_width; ++dx) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(canvas.put(static_cast<std::uint16_t>(x0 + dx), cy, glyph, bar));
         }
     }
@@ -205,7 +207,7 @@ void draw_label(Canvas& canvas, const std::uint32_t x0, const std::uint16_t y, c
         }
         if (w > 0U) {
             last = static_cast<std::uint16_t>(x0 + used);
-            static_cast<void>(canvas.put(last, y, step.ch, style));
+            static_cast<void>(canvas.put(last, y, step.ch, style));  // what is outside is cut off
             used += w;
         } else if ((used > 0U) && term::is_mark(step.ch)) {
             canvas.add_mark(last, y, step.ch);

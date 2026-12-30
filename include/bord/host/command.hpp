@@ -21,6 +21,8 @@
 
 namespace bord::host {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 /// Whether @p text switches a flag on: "true", "1", "yes" or "on", in upper or lower case. The forms and the values
 /// that a command receives are both read with this, so they cannot disagree.
 [[nodiscard]] bool is_flag_on(std::string_view text) noexcept;

@@ -139,6 +139,7 @@ void draw_tile_contents(const ui::Theme& theme, ui::Canvas& inner, const host::M
     } else if (!state.sampled) {
         inner.text(0U, 0U, "waiting…", theme.muted);
     } else if (spec.kind == host::MetricKind::kText) {
+        // Ignored: what it returns is for scrolling and for the mouse.
         static_cast<void>(ui::draw_paragraph(inner, state.last.text, theme.text));
     } else {
         draw_number_tile(theme, inner, spec, state);
@@ -447,7 +448,7 @@ private:
         const ui::Theme& theme{app.theme()};
         const std::string text{" " + hidden.text(arrow, static_cast<std::size_t>(grid_width) - kFrame) + " "};
         const auto x{static_cast<std::uint16_t>(grid_width - 2U - term::text_width(text))};
-        static_cast<void>(canvas.text(x, y, text, hidden.style(theme)));
+        static_cast<void>(canvas.text(x, y, text, hidden.style(theme)));  // what is outside is cut off
     }
 
     /// Moves first_row_ so that the selected tile's row is wholly in @p height rows (when it can be).
@@ -479,6 +480,7 @@ private:
         } else if (!state.sampled) {
             inner.text(0U, 0U, "waiting…", theme.muted);
         } else if (spec.kind == host::MetricKind::kText) {
+            // Ignored: what it returns is for scrolling and for the mouse.
             static_cast<void>(ui::draw_paragraph(inner, state.last.text, theme.text));
         } else {
             draw_number_detail(theme, inner, spec, state);

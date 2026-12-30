@@ -203,6 +203,7 @@ private:
         const std::string& name{app.registry().app_name()};
         const std::uint16_t used{canvas.text(1U, 0U, name, theme.title)};
         if (!app.registry().tagline().empty() && (used > 0U)) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(canvas.text(static_cast<std::uint16_t>(1U + used + 2U), 0U, app.registry().tagline(),
                                           theme.muted));
         }
@@ -254,9 +255,10 @@ private:
         }
         const std::uint16_t x{static_cast<std::uint16_t>((canvas.width() > 0U) ? (canvas.width() - 1U) : 0U)};
         if (first_row_ > 0U) {
-            static_cast<void>(canvas.text(x, g.top, "▲", theme.muted));
+            static_cast<void>(canvas.text(x, g.top, "▲", theme.muted));  // what is outside is cut off
         }
         if (last < cards_.size()) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(canvas.text(x, static_cast<std::uint16_t>(canvas.height() - 1U), "▼", theme.muted));
         }
     }
@@ -282,7 +284,7 @@ private:
         }
         const std::string summary{" " + std::to_string(unlocked) + "/" +
                                   std::to_string(app.registry().milestones().size()) + " badges"};
-        static_cast<void>(canvas.text(x, y, summary, theme.muted));
+        static_cast<void>(canvas.text(x, y, summary, theme.muted));  // what is outside is cut off
     }
 
     void select(const std::size_t index) noexcept { selected_ = std::min(index, cards_.size() - 1U); }
