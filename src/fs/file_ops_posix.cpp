@@ -121,7 +121,7 @@ public:
     }
     void reset(const int fd) noexcept {
         if (fd_ >= 0) {
-            static_cast<void>(::close(fd_));
+            static_cast<void>(::close(fd_));  // nothing was written through it, or it is given up
         }
         fd_ = fd;
     }
@@ -189,7 +189,7 @@ public:
         TAKT_ASSERT(dir_ != nullptr);
         errno = 0;
         // readdir is safe here: this stream is private to the calling thread.
-        return ::readdir(dir_);  // NOLINT(concurrency-mt-unsafe)
+        return ::readdir(dir_);  // NOLINT(concurrency-mt-unsafe): a stream of its own
     }
     void rewind() noexcept { ::rewinddir(dir_); }
 
@@ -198,7 +198,7 @@ private:
         dir_ = ::fdopendir(fd);
         if (dir_ == nullptr) {
             const int error{errno};
-            static_cast<void>(::close(fd));
+            static_cast<void>(::close(fd));  // nothing was written through it, or it is given up
             return map_errno(error);
         }
         fd_ = fd;
@@ -206,7 +206,7 @@ private:
     }
     void close() noexcept {
         if (dir_ != nullptr) {
-            static_cast<void>(::closedir(dir_));
+            static_cast<void>(::closedir(dir_));  // nothing was written through it, or it is given up
             dir_ = nullptr;
         }
         fd_ = -1;
@@ -332,7 +332,7 @@ void split_path(const std::string& path, std::string& directory, std::string& ba
 #if defined(__linux__)
     // file_handle ends in a flexible array: room for MAX_HANDLE_SZ bytes after its header, suitably aligned.
     alignas(file_handle) std::array<unsigned char, sizeof(file_handle) + MAX_HANDLE_SZ> storage{};
-    auto* const handle{reinterpret_cast<file_handle*>(storage.data())};  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto* const handle{reinterpret_cast<file_handle*>(storage.data())};  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): the room for it, aligned
     handle->handle_bytes = MAX_HANDLE_SZ;
     int mount{-1};
     if (::name_to_handle_at(dirfd, name, handle, &mount, 0) == 0) {
@@ -348,8 +348,8 @@ void split_path(const std::string& path, std::string& directory, std::string& ba
     }
 #endif
 #else
-    static_cast<void>(dirfd);
-    static_cast<void>(name);
+    static_cast<void>(dirfd);  // not used on this system
+    static_cast<void>(name);  // not used on this system
 #endif
     id = 0U;
     return false;
@@ -770,9 +770,9 @@ void keep_time(const int fd, const timespec& mtime, CopyState& state) noexcept {
         }
     }
 #else
-    static_cast<void>(from);
-    static_cast<void>(to);
-    static_cast<void>(same_owner);
+    static_cast<void>(from);  // not used on this system
+    static_cast<void>(to);  // not used on this system
+    static_cast<void>(same_owner);  // not used on this system
 #endif
     return all;
 }
@@ -931,12 +931,12 @@ void keep_properties(const int from, const int to, const struct stat& source, Co
     if (status == takt::Status::kOk) {
         keep_properties(in.get(), out.get(), info, state);
         keep_time(out.get(), info.st_mtim, state);
-        static_cast<void>(::fstat(out.get(), &copy_info));
+        static_cast<void>(::fstat(out.get(), &copy_info));  // an empty copy_info matches no file
         status = out.close_checked();
     }
     if (status != takt::Status::kOk) {
         out.reset(-1);
-        static_cast<void>(::unlinkat(dst_dir, dst_name, 0));
+        static_cast<void>(::unlinkat(dst_dir, dst_name, 0));  // cleaning up: the first error is the one to tell
         return status;
     }
     if (info.st_nlink > 1U) {
@@ -1196,7 +1196,7 @@ void keep_properties(const int from, const int to, const struct stat& source, Co
 
 [[nodiscard]] std::string trash_directory() {
     // Single-threaded use of the environment is the caller's contract; see bord/fs/file_ops.hpp (workers only).
-    const char* data_home{std::getenv("XDG_DATA_HOME")};  // NOLINT(concurrency-mt-unsafe)
+    const char* data_home{std::getenv("XDG_DATA_HOME")};  // NOLINT(concurrency-mt-unsafe): nobody writes the environment
     if ((data_home != nullptr) && (data_home[0] == '/')) {
         return normalize(join(data_home, "Trash"));
     }
@@ -1295,7 +1295,7 @@ std::string current_directory() noexcept {
 
 std::string home_directory() noexcept {
     // The environment is read by workers and the main thread only; nothing here changes it.
-    const char* home{std::getenv("HOME")};  // NOLINT(concurrency-mt-unsafe)
+    const char* home{std::getenv("HOME")};  // NOLINT(concurrency-mt-unsafe): nobody writes the environment
     if ((home != nullptr) && (home[0] != '\0')) {
         return std::string{home};
     }
@@ -1488,7 +1488,7 @@ namespace {
     struct stat own{};
     struct stat there{};
     if ((::fstat(taken.get(), &own) == 0) && (::lstat(to.c_str(), &there) == 0) && same_file(own, there)) {
-        static_cast<void>(::unlink(to.c_str()));
+        static_cast<void>(::unlink(to.c_str()));  // cleaning up: the first error is the one to tell
     }
     return error;
 }
@@ -1507,7 +1507,7 @@ takt::Status rename_entry(const std::string& from, const std::string& to) noexce
     error = errno;
     fallback = (error == ENOSYS) || (error == EINVAL);
 #else
-    static_cast<void>(kRenameNoReplace);
+    static_cast<void>(kRenameNoReplace);  // not used on this system
 #endif
     if (fallback) {
         struct stat info{};
@@ -1539,6 +1539,7 @@ takt::Status rename_entry(const std::string& from, const std::string& to) noexce
             } else {
                 if (::unlinkat(AT_FDCWD, from.c_str(), 0) != 0) {
                     error = errno;
+                    // Ignored: cleaning up: the first error is the one to tell.
                     static_cast<void>(::unlinkat(AT_FDCWD, to.c_str(), 0));
                 } else {
                     return takt::Status::kOk;
@@ -1806,6 +1807,7 @@ takt::Status move_to_trash(const std::string& path, std::string& trashed_name) n
             return takt::Status::kOk;
         }
         info_fd.reset(-1);
+        // Ignored: cleaning up: the first error is the one to tell.
         static_cast<void>(::unlinkat(AT_FDCWD, info_path.c_str(), 0));
         if (step != takt::Status::kAlreadyExists) {
             return step;
@@ -1833,9 +1835,9 @@ std::string format_size(const std::uint64_t bytes) noexcept {
 
 takt::Status follow_links(const std::string& path, std::string& target) noexcept {
     constexpr std::size_t kMaxLinks{40U};  // as Linux
+    std::vector<char> buffer(kMaxLinkTarget, '\0');
     target = path;
     for (std::size_t followed{0U}; followed <= kMaxLinks; ++followed) {
-        std::array<char, PATH_MAX> buffer{};
         const ssize_t size{::readlink(target.c_str(), buffer.data(), buffer.size())};
         if (size < 0) {
             // EINVAL: no link. What does not exist yet is an end too: the caller is about to create it.

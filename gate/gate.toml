@@ -1,0 +1,41 @@
+# Settings of bordwerk for the merge gate. What is not here comes from hemmwerk/defaults/gate.toml, which also explains
+# every setting.
+
+[code]
+product = ["include", "src", "apps/run/src", "external/taktwerk/include"]   # the last one only so that includes are found
+exempt = ["external", "build/include", "build/external"]                    # taktwerk, letterwerk, stb_image, version.hpp
+
+[planted]
+source = "src/log/logger.cpp"
+
+[builds.variables]
+BORD_HEMMWERK = "ON"
+
+[realtime]
+# A front end has no real-time thread, but a host may log from one: Logger promises that this never waits.
+entry_points = [
+    { function = "bord::log::Logger<64U>::info<int>", header = "bord/log/logger.hpp" },
+    { function = "bord::log::Logger<64U>::fatal<double, bool>", header = "bord/log/logger.hpp" },
+    { function = "bord::log::Logger<64U>::log_at<int>", header = "bord/log/logger.hpp" },
+]
+files = ["include/bord/log/logger.hpp", "src/log/logger.cpp"]
+
+# What comes from outside: the terminal, files that somebody else wrote, the output of programs.
+[[fuzz.target]]
+name = "input_decoder"
+files = ["src/term/input_decoder.cpp", "src/term/utf8.cpp", "include/bord/term/input_decoder.hpp", "fuzz/fuzz_input_decoder.cpp"]
+
+[[fuzz.target]]
+name = "manifest"
+files = ["src/cli/manifest.cpp", "src/host/*.cpp", "include/bord/cli/manifest.hpp", "fuzz/fuzz_manifest.cpp"]
+seeds = ["examples"]
+
+[[fuzz.target]]
+name = "log_text"
+files = ["src/log/text.cpp", "src/log/level.cpp", "include/bord/log/text.hpp", "fuzz/fuzz_log_text.cpp"]
+
+[off]
+stack = "the threads are std::thread, and a front end runs functions of its host, whose stack nobody knows here"
+config = "settings are files of the user, not of the product"
+mutation = "each test program covers a group of source files, not one"
+simulation = "there is nothing to simulate"

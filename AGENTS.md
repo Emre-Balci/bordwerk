@@ -33,6 +33,9 @@ comments refer to. [docs/GUIDE.md](docs/GUIDE.md) is for the projects that use b
 - `external/taktwerk`, `external/letterwerk`: git submodules. **Never edit files under `external/`.** A change one of
   them needs is made in its own repository with its own rules and workflow; bordwerk then moves the submodule to that
   commit in a commit of its own. letterwerk reuses bordwerk's taktwerk (its CMake skips its own when `takt::base` exists).
+- `hemmwerk`: git submodule, the merge gate; never edit it here. `gate/` has its settings for this project, `fuzz/` one
+  fuzz target per parser: a new parser gets one, and an entry in `gate/gate.toml`. `BORD_HEMMWERK`, off by default,
+  builds with the frozen flags of the gate; only the gate turns it on.
 
 Layering, checked by the `bord_layering` test: `term`, `fs`, `host` and `log` include nothing of bordwerk, and nothing of
 letterwerk; `cli` only `host`; `ui` only `term`; `app` anything. No public header includes `letter/`: letterwerk is a private
@@ -121,6 +124,9 @@ cmake --preset gcc-debug && cmake --build --preset gcc-debug && ctest --preset g
 ```
 - Before finishing a change, run `gcc-release`, `clang-release`, `asan`, `tidy`, `gcc-release-32` too, and `tsan`
   once code uses threads. All warning-free, all tests passing.
+- The merge gate must pass too: `python3 hemmwerk/checks/run.py` on Ubuntu 26.04 (docs/GUIDE.md, section 4). A result that
+  is ignored on purpose, and every NOLINT, needs a comment with the reason. To update hemmwerk, change the submodule and
+  the commit in the three workflows that call it together.
 - Build with few jobs where memory is short (`CMAKE_BUILD_PARALLEL_LEVEL=2`): GCC can crash when it runs out.
 - Interactive behaviour is tested headless: the `term` layer has a memory backend (scripted input, captured cells),
   so tests drive scenes frame by frame and compare cells, never a real terminal.

@@ -38,6 +38,8 @@
 
 namespace bord::app {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 enum class Transition : std::uint8_t { kNone, kWipe, kSlideLeft, kSlideRight, kDissolve };
 enum class ToastKind : std::uint8_t { kInfo, kGood, kWarn, kBad, kBadge };
 

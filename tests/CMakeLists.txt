@@ -10,7 +10,7 @@ function(bord_add_tests group)
     list(TRANSFORM ARGN APPEND .cpp)
     add_executable(${program} ${BORD_TAKT_DIR}/tests/test_main.cpp ${ARGN})
     target_include_directories(${program} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${BORD_TAKT_DIR}/tests)
-    target_link_libraries(${program} PRIVATE bord::bord takt::options bord_warnings)
+    target_link_libraries(${program} PRIVATE bord::bord ${BORD_TEST_OPTIONS})
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(${program} PRIVATE util)  # openpty() for the Terminal tests
     endif()
@@ -39,6 +39,10 @@ bord_add_tests(embed host_classes)
 add_library(bord_host_defaults INTERFACE)
 target_compile_options(bord_host_defaults INTERFACE -frtti -fexceptions -fno-sanitize=vptr)
 target_link_libraries(bord_tests_embed PRIVATE bord_host_defaults)
+
+# MemorySanitizer of the merge gate gives false alarms in these, because the C++ library is built without it: it does not
+# see what std::map, std::unordered_map and the handling of exceptions write. All other sanitizers run them.
+set_tests_properties(bord_tests.app bord_tests.fs bord_tests.embed PROPERTIES LABELS no-gate-msan)
 
 add_test(NAME bord_layering
     COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/check_layering.cmake)

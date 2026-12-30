@@ -47,6 +47,7 @@ takt::Status to_buffer(const letter::Canvas& art, const term::Style* const banne
                     style.bg = term::Color::rgb(cell.background.r, cell.background.g, cell.background.b);
                 }
             }
+            // Ignored: what is outside is cut off.
             static_cast<void>(buffer.put(static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(y), cell.glyph,
                                          style));
         }
@@ -93,7 +94,7 @@ takt::Status Sprite::add_frame_from_text(const std::string_view art, const term:
     while ((pos <= rest.size()) && (y < h)) {
         const std::size_t end{rest.find('\n', pos)};
         const std::size_t stop{(end == std::string_view::npos) ? rest.size() : end};
-        static_cast<void>(frame.put_text(0U, y, rest.substr(pos, stop - pos), style));
+        static_cast<void>(frame.put_text(0U, y, rest.substr(pos, stop - pos), style));  // what is outside is cut off
         ++y;
         pos = stop + 1U;
     }
@@ -147,6 +148,7 @@ void Sprite::draw(Canvas& canvas, const std::uint16_t x, const std::uint16_t y, 
             if (tint != nullptr) {
                 tinted.style.fg = *tint;
             }
+            // Ignored: what is outside is cut off.
             static_cast<void>(canvas.put(static_cast<std::uint16_t>(px), static_cast<std::uint16_t>(py), tinted));
         }
     }

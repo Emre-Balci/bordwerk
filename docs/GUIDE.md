@@ -43,6 +43,10 @@ target_link_libraries(my-tool PRIVATE bord::bord)
 bordwerk only builds its library when it is not the top-level project (no demo, no tests), and letterwerk stays a private
 dependency: your code sees bordwerk's and taktwerk's headers only.
 
+If your project uses [hemmwerk](https://github.com/Emre-Balci/hemmwerk) too, include its flags first and set
+`BORD_HEMMWERK` to `ON`: bordwerk and letterwerk then take your `product_flags`, and the `hemmwerk` folder here may stay
+empty. The option is off by default. A taktwerk that you add yourself has its own option for this.
+
 Your compiler flags stay yours. bordwerk is compiled without exceptions and RTTI, your code may have both (a run function
 just must not let an exception out). A warning that your compiler has for bordwerk's code does not stop your build, even if
 your own taktwerk or `CMAKE_COMPILE_WARNING_AS_ERROR` makes warnings errors; `-DBORD_WARNINGS_AS_ERRORS=ON` changes that.
@@ -174,6 +178,18 @@ cmake --preset gcc-debug && cmake --build --preset gcc-debug && ctest --preset g
 Linux with GCC 9+ or Clang 10+, CMake 3.21+, Ninja. Presets: `gcc-debug`, `gcc-release`, `clang-debug`,
 `clang-release`, `asan`, `tsan`, `tidy`, `gcc-debug-32` and `gcc-release-32` (32-bit x86: `g++ -m32`, needs
 `g++-multilib` and glibc 2.34 or later), and `msvc-*` for the later Windows port. All builds are warning-free.
+
+Every pull request must also pass [hemmwerk](https://github.com/Emre-Balci/hemmwerk), a merge gate: warnings, clang-tidy,
+narrowing, ignored results, recursion, lock-free atomics, six test builds (four with sanitizers) and fuzzing of what comes
+from outside: the terminal's input, manifests and log text. It also proves that `bord::log::Logger` never waits. On Ubuntu
+26.04 (WSL is fine):
+```bash
+bash hemmwerk/checks/install_tools.sh      # once
+python3 hemmwerk/checks/run.py             # every check of a merge
+python3 hemmwerk/checks/run.py planted     # does every check find its planted faults?
+```
+`gate/gate.toml` has the settings, and the reason for each check that is off. `gate/baseline.txt` lists recursion
+inside the C++ library (`std::sort`, `std::map`), whose depth is bounded: it may only shrink.
 
 ## 5. Keys
 Arrows or hjkl move, Enter opens, Esc or q goes back, `?` shows the keys of the current screen, `:` or Ctrl+P opens

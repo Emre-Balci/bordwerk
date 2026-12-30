@@ -4,3 +4,6 @@
 [submodule "external/letterwerk"]
 	path = external/letterwerk
 	url = https://github.com/Emre-Balci/letterwerk.git
+[submodule "hemmwerk"]
+	path = hemmwerk
+	url = https://github.com/Emre-Balci/hemmwerk.git

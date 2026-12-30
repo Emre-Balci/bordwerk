@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-extern char** environ;  // NOLINT(readability-redundant-declaration,cppcoreguidelines-avoid-non-const-global-variables)
+extern char** environ;  // NOLINT(readability-redundant-declaration,cppcoreguidelines-avoid-non-const-global-variables): POSIX: the program declares it
 
 namespace bord::cli {
 
@@ -53,7 +53,7 @@ constexpr bool kHasAddChdir{false};
 
 void close_fd(int& fd) noexcept {
     if (fd >= 0) {
-        static_cast<void>(::close(fd));
+        static_cast<void>(::close(fd));  // nothing was written through it, or it is given up
         fd = -1;
     }
 }
@@ -82,10 +82,10 @@ public:
     SpawnObjects& operator=(SpawnObjects&&) = delete;
     ~SpawnObjects() {
         if (actions_ready_) {
-            static_cast<void>(::posix_spawn_file_actions_destroy(&actions));
+            static_cast<void>(::posix_spawn_file_actions_destroy(&actions));  // there is no remedy
         }
         if (attr_ready_) {
-            static_cast<void>(::posix_spawnattr_destroy(&attr));
+            static_cast<void>(::posix_spawnattr_destroy(&attr));  // there is no remedy
         }
     }
 
@@ -205,7 +205,7 @@ private:
 }
 
 void sleep_ms(const std::int64_t ms) noexcept {
-    static_cast<void>(takt::sleep_for(std::chrono::milliseconds{ms}));
+    static_cast<void>(takt::sleep_for(std::chrono::milliseconds{ms}));  // woken early, it only looks sooner
 }
 
 enum class Stop : std::uint8_t { kNone, kCancel, kTimeout };
@@ -233,7 +233,7 @@ public:
     /// good, and go on writing.
     void drain() noexcept {
         int waiting{0};
-        if (::ioctl(fd_, FIONREAD, &waiting) != 0) {  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+        if (::ioctl(fd_, FIONREAD, &waiting) != 0) {  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg): POSIX
             waiting = kPipeSize;
         }
         std::size_t left{static_cast<std::size_t>(std::max(waiting, 0))};
@@ -249,10 +249,9 @@ public:
 private:
     /// @return how many bytes were read.
     std::size_t read_some() noexcept {
-        std::array<char, kReadSize> buffer{};
         ssize_t count{-1};
         for (std::size_t tries{0U}; tries < kMaxReapTries; ++tries) {
-            count = ::read(fd_, buffer.data(), buffer.size());
+            count = ::read(fd_, buffer_.data(), buffer_.size());
             if ((count >= 0) || (errno != EINTR)) {
                 break;
             }
@@ -264,7 +263,7 @@ private:
             const std::size_t take{std::min(got, room)};
             result_->truncated = result_->truncated || (take < got);
             total_ += take;
-            splitter_.feed(buffer.data(), take);
+            splitter_.feed(buffer_.data(), take);
         } else if ((count < 0) && (errno == EAGAIN)) {
             // Nothing yet.
         } else {
@@ -274,6 +273,7 @@ private:
     }
 
     int fd_;
+    std::vector<char> buffer_ = std::vector<char>(kReadSize, '\0');  ///< of read_some()
     LineSplitter splitter_;
     std::size_t max_output_;
     ProcessResult* result_;
@@ -302,13 +302,13 @@ private:
 #endif
     // A host that blocks or ignores SIGTERM would pass that on, and the child would not learn that it is to stop.
     sigset_t signals{};
-    static_cast<void>(::sigemptyset(&signals));
+    static_cast<void>(::sigemptyset(&signals));  // it only fails for a bad signal number
     if (error == 0) {
         error = ::posix_spawnattr_setsigmask(&spawn.attr, &signals);
     }
     if (error == 0) {
-        static_cast<void>(::sigaddset(&signals, SIGPIPE));
-        static_cast<void>(::sigaddset(&signals, SIGTERM));
+        static_cast<void>(::sigaddset(&signals, SIGPIPE));  // it only fails for a bad signal number
+        static_cast<void>(::sigaddset(&signals, SIGTERM));  // it only fails for a bad signal number
         error = ::posix_spawnattr_setsigdefault(&spawn.attr, &signals);
     }
     if (error == 0) {
@@ -327,7 +327,7 @@ private:
     std::vector<char*> args{};
     args.reserve(argv.size() + 1U);
     for (const std::string& argument : argv) {
-        args.push_back(const_cast<char*>(argument.c_str()));  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+        args.push_back(const_cast<char*>(argument.c_str()));  // NOLINT(cppcoreguidelines-pro-type-const-cast): posix_spawn() does not write to it
     }
     args.push_back(nullptr);
 
@@ -337,8 +337,8 @@ private:
     }
     read_fd = pipe_fds[0];
     int write_fd{pipe_fds[1]};
-    static_cast<void>(::fcntl(read_fd, F_SETFD, FD_CLOEXEC));
-    static_cast<void>(::fcntl(write_fd, F_SETFD, FD_CLOEXEC));
+    static_cast<void>(::fcntl(read_fd, F_SETFD, FD_CLOEXEC));  // it only fails for a bad descriptor
+    static_cast<void>(::fcntl(write_fd, F_SETFD, FD_CLOEXEC));  // it only fails for a bad descriptor
 
     SpawnObjects spawn{};
     int error{prepare_spawn(spawn, write_fd, options)};
@@ -399,7 +399,7 @@ public:
     bool signal(const int number) noexcept {
         bool allowed{(::kill(-leader_, number) == 0) || (errno != EPERM)};
         std::vector<Member> members{};
-        static_cast<void>(find_members(members));
+        static_cast<void>(find_members(members));  // without /proc the process group is all there is
         for (const Member& member : members) {
             if (!member.in_group) {
                 allowed = ((::kill(member.pid, number) == 0) || (errno != EPERM)) && allowed;
@@ -450,10 +450,10 @@ private:
                 found.push_back(member);
             }
         }
-        static_cast<void>(::closedir(processes));
+        static_cast<void>(::closedir(processes));  // nothing was written through it, or it is given up
         return true;
 #else
-        static_cast<void>(found);
+        static_cast<void>(found);  // not used on this system
         return false;
 #endif
     }
@@ -467,7 +467,7 @@ private:
         }
         std::array<char, 512> buffer{};
         const ssize_t got{::read(fd, buffer.data(), buffer.size())};
-        static_cast<void>(::close(fd));
+        static_cast<void>(::close(fd));  // nothing was written through it, or it is given up
         const std::string text{buffer.data(), (got > 0) ? static_cast<std::size_t>(got) : 0U};
         std::size_t at{text.rfind(") ")};
         if (at == std::string::npos) {

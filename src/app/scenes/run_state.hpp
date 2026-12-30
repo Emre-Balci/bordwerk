@@ -32,6 +32,8 @@
 
 namespace bord::app::detail {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 /// What a job has reported and the UI thread has not taken yet. It is bounded: a job that writes faster than the UI can
 /// follow waits for it, as it would for a terminal. Once it is cancelled it does not wait any more (the App may be
 /// ending, and then nobody takes anything): the oldest lines go, for a program may still say how it cleans up.

@@ -16,6 +16,8 @@
 
 namespace bord::cli {
 
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 /// Receives the child's output line by line (stdout and stderr merged, in arrival order), without the line end.
 /// A line longer than ProcessOptions::max_line is delivered in pieces.
 using LineSink = std::function<void(std::string_view line)>;

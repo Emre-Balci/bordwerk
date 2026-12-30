@@ -140,17 +140,21 @@ App::App(const host::Registry& registry, term::Backend& backend, AppOptions opti
         std::string config_dir{options_.config_dir};
         std::string state_dir{options_.state_dir};
         if (config_dir.empty()) {
+            // Ignored: without HOME nothing is saved, and the program still runs.
             static_cast<void>(data_directory(registry.app_name(), "config", config_dir));
         }
         if (state_dir.empty()) {
+            // Ignored: without HOME nothing is saved, and the program still runs.
             static_cast<void>(data_directory(registry.app_name(), "state", state_dir));
         }
         if (!config_dir.empty()) {
             settings_path_ = config_dir + "/settings.json";
+            // Ignored: the defaults stay; the problem is told below.
             static_cast<void>(load_settings(settings_path_, settings_, &settings_problem));
         }
         if (!state_dir.empty()) {
             state_path_ = state_dir + "/state.json";
+            // Ignored: the defaults stay; the problem is told below.
             static_cast<void>(load_state(state_path_, state_, &state_problem));
         }
         known_settings_ = settings_;
@@ -176,8 +180,8 @@ App::App(const host::Registry& registry, term::Backend& backend, AppOptions opti
     log::StoreConfig log_config{};
     log_config.history_lines = std::min(std::max(options_.log_history_lines, kMinLogHistory), log::kMaxHistoryLines);
     options_.log_history_lines = log_config.history_lines;
-    static_cast<void>(log_store_.init(log_config));
-    static_cast<void>(log_inbox_.init(kLogInboxLines, kLogInboxLineBytes));
+    static_cast<void>(log_store_.init(log_config));  // the sizes are constants in range
+    static_cast<void>(log_inbox_.init(kLogInboxLines, kLogInboxLineBytes));  // the sizes are constants in range
     log_sources_.push_back(log::log_source(log_inbox_));
     for (const log::LogSource& source : options_.log_sources) {
         add_log_source(source);
@@ -206,7 +210,7 @@ App::~App() {
         std::this_thread::sleep_for(kStopGrace / kStopGracePolls);
     }
     if (workers_.busy() > 0U) {
-        std::fprintf(stderr, "%s: waiting for a running job to end\n", registry_->app_name().c_str());  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+        std::fprintf(stderr, "%s: waiting for a running job to end\n", registry_->app_name().c_str());  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg): the C library
     }
     // When the window was closed nobody could end the program any more. It gets longer than a program takes that is
     // stopped (2 s), and ends then whatever its jobs do.
@@ -232,7 +236,7 @@ takt::Status App::start() noexcept {
         return status;
     }
     const term::Size size{backend_->size()};
-    static_cast<void>(screen_.resize(size.columns, size.rows));
+    static_cast<void>(screen_.resize(size.columns, size.rows));  // a size out of range leaves the screen blank
     started_ = true;
     quitting_ = false;
     quit_signal_ = 0;
@@ -258,7 +262,7 @@ void App::stop() noexcept {
     }
     for (const std::string& words : last_words_) {
         const std::string text{registry_->app_name() + ": " + words};
-        static_cast<void>(std::fprintf(stderr, "%s\n", text.c_str()));  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+        static_cast<void>(std::fprintf(stderr, "%s\n", text.c_str()));  // NOLINT(cppcoreguidelines-pro-type-vararg,hicpp-vararg): the C library
     }
     last_words_.clear();
 }
@@ -340,7 +344,7 @@ void App::take_backend_signals() noexcept {
     }
     if (backend_->take_resize()) {
         const term::Size size{backend_->size()};
-        static_cast<void>(screen_.resize(size.columns, size.rows));
+        static_cast<void>(screen_.resize(size.columns, size.rows));  // a size out of range leaves the screen blank
         events_.push_back(term::Event::resize_event(size.columns, size.rows));
     }
     const int termination{backend_->take_termination()};
@@ -467,7 +471,7 @@ void App::handle_event(const term::Event& event) noexcept {
     if ((scene != nullptr) && scene->on_event(*this, event)) {
         return;
     }
-    static_cast<void>(handle_global_key(event));
+    static_cast<void>(handle_global_key(event));  // the last one asked: nobody is left to take it
 }
 
 bool App::handle_log_panel_event(const term::Event& event) noexcept {
@@ -518,7 +522,7 @@ bool App::handle_log_panel_mouse(const term::Event& event) noexcept {
         if (press) {
             log_focus_ = true;
         }
-        static_cast<void>(log_panel_->handle_event(*this, event));
+        static_cast<void>(log_panel_->handle_event(*this, event));  // a click on the panel is the panel's, used or not
         return true;
     }
     if (press) {
@@ -589,6 +593,7 @@ void App::begin_transition(const Transition transition) noexcept {
     transition_.from.copy_from(screen_.back());
     if ((transition_.from.columns() != screen_.back().columns()) ||
         (transition_.from.rows() != screen_.back().rows())) {
+        // Ignored: the size of a buffer that exists.
         static_cast<void>(transition_.from.resize(screen_.back().columns(), screen_.back().rows()));
         transition_.from.copy_from(screen_.back());
     }
@@ -663,7 +668,7 @@ void App::log(const log::Level level, const std::string_view line) noexcept {
 }
 
 void App::post_log(const log::Level level, const std::string_view line) noexcept {
-    static_cast<void>(log_inbox_.push(level, wall_now_ms(), line));
+    static_cast<void>(log_inbox_.push(level, wall_now_ms(), line));  // a full inbox counts what it drops
 }
 
 void App::add_log_source(const log::LogSource& source) noexcept {
@@ -673,6 +678,7 @@ void App::add_log_source(const log::LogSource& source) noexcept {
 }
 
 void App::drain_logs() noexcept {
+    // Ignored: the rest comes with the next frame.
     static_cast<void>(log::drain_sources(takt::Span<const log::LogSource>{log_sources_.data(), log_sources_.size()},
                                          log_store_, log_clock_, kLogDrainPerFrame));
 }
@@ -867,7 +873,7 @@ void App::draw_frame() noexcept {
     output_.clear();
     screen_.render(output_, depth_);
     if (!output_.empty()) {
-        static_cast<void>(backend_->write(output_));
+        static_cast<void>(backend_->write(output_));  // a terminal that is gone is noticed by the next read
     }
 }
 
@@ -936,7 +942,7 @@ void App::composite_transition(const ui::Rect& area) noexcept {
         return;
     }
     term::CellBuffer fresh{};
-    static_cast<void>(fresh.resize(buffer.columns(), buffer.rows()));
+    static_cast<void>(fresh.resize(buffer.columns(), buffer.rows()));  // the size of a buffer that exists
     fresh.copy_from(buffer);
     const float p{std::min(1.0F, std::max(0.0F, transition_.progress.value()))};
     const auto w{static_cast<std::uint32_t>(area.width)};
@@ -945,7 +951,7 @@ void App::composite_transition(const ui::Rect& area) noexcept {
         for (std::uint16_t x{0U}; x < area.width; ++x) {
             const term::Cell* const cell{transition_cell(transition_.kind, transition_.from, fresh, x, y, w, shift, p)};
             if ((cell != nullptr) && (cell->width != 0U)) {
-                static_cast<void>(buffer.put(x, y, *cell));
+                static_cast<void>(buffer.put(x, y, *cell));  // what is outside is cut off
             }
         }
     }
@@ -968,6 +974,7 @@ void App::draw_toasts(ui::Canvas& canvas) noexcept {
         term::Style style{toast_style(*theme_, toast.kind)};
         style.attrs = static_cast<std::uint8_t>(style.attrs | term::attr::kReverse);
         canvas.fill_rect(ui::Rect{x, y, width, 1U}, style);
+        // Ignored: what is outside is cut off.
         static_cast<void>(canvas.text(static_cast<std::uint16_t>(x + 1U), y, text, style));
         ++y;
     }

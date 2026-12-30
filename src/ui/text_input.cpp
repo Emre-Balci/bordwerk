@@ -48,7 +48,7 @@ namespace {
 }
 
 [[nodiscard]] bool printable(const char32_t ch) noexcept {
-    return (ch >= 0x20U) && (ch != 0x7FU) && !((ch >= 0x80U) && (ch < 0xA0U));
+    return (ch >= 0x20U) && (ch != 0x7FU) && ((ch < 0x80U) || (ch >= 0xA0U));
 }
 
 }  // namespace

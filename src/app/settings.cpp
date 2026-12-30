@@ -279,7 +279,7 @@ std::string make_parents(const std::string& path) noexcept {
 /// Writes a document into a buffer that grows until it fits.
 template <typename Build>
 takt::Status write_document(const std::string& path, const Build& build) noexcept {
-    static_cast<void>(make_parents(path));
+    static_cast<void>(make_parents(path));  // a real problem shows when the file is written
     std::string file{};  // where a link points to: the rename at the end must not replace the link
     const takt::Status followed{fs::follow_links(path, file)};
     if (!takt::is_ok(followed)) {
@@ -317,7 +317,7 @@ namespace {
 /// An environment variable's value; empty when unset.
 std::string environment(const char* const name) noexcept {
     // bordwerk reads the environment on the UI thread before it starts workers.
-    const char* const value{std::getenv(name)};  // NOLINT(concurrency-mt-unsafe)
+    const char* const value{std::getenv(name)};  // NOLINT(concurrency-mt-unsafe): before the workers start
     return (value != nullptr) ? std::string{value} : std::string{};
 }
 
@@ -561,6 +561,7 @@ template <typename Data, typename Load, typename Merge, typename Save>
             *aside = other_name;
         }
     } else if (!other_name.empty()) {
+        // Ignored: it keeps the other name then, and the first problem is told.
         static_cast<void>(fs::rename_entry(other_name, path));
     } else {
         // Nothing has changed.

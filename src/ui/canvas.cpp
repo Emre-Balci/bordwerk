@@ -137,7 +137,7 @@ std::uint16_t Canvas::text(const std::uint16_t x, const std::uint16_t y, const s
         pos += step.length;
         if (w > 0U) {
             last = static_cast<std::uint16_t>(col);
-            static_cast<void>(put(last, y, step.ch, style));
+            static_cast<void>(put(last, y, step.ch, style));  // what is outside is cut off
             col += w;
             taken = static_cast<std::uint16_t>(taken + w);
         } else if ((taken > 0U) && term::is_mark(step.ch)) {
@@ -162,7 +162,7 @@ void Canvas::text_aligned(const std::uint16_t y, const std::string_view text, co
     } else {
         offset = 0U;
     }
-    static_cast<void>(this->text(static_cast<std::uint16_t>(offset), y, fitted, style));
+    static_cast<void>(this->text(static_cast<std::uint16_t>(offset), y, fitted, style));  // what is outside is cut off
 }
 
 void Canvas::fill(const term::Style& style, const char32_t ch) noexcept {
@@ -173,6 +173,7 @@ void Canvas::fill_rect(const Rect& r, const term::Style& style, const char32_t c
     const Rect c{r.intersect(bounds())};
     for (std::uint16_t row{0U}; row < c.height; ++row) {
         for (std::uint16_t col{0U}; col < c.width; ++col) {
+            // Ignored: what is outside is cut off.
             static_cast<void>(
                 put(static_cast<std::uint16_t>(c.x + col), static_cast<std::uint16_t>(c.y + row), ch, style));
         }
@@ -190,7 +191,7 @@ void Canvas::restyle(const Rect& r, const term::Style& style) noexcept {
             if ((cell != nullptr) && (cell->width > 0U)) {
                 term::Cell restyled{*cell};
                 restyled.style = style;
-                static_cast<void>(buffer_->put(bx, by, restyled));
+                static_cast<void>(buffer_->put(bx, by, restyled));  // what is outside is cut off
             }
         }
     }
@@ -200,7 +201,7 @@ void Canvas::hline(const std::uint16_t x, const std::uint16_t y, const std::uint
                    const term::Style& style) noexcept {
     const std::uint32_t end{std::min<std::uint32_t>(static_cast<std::uint32_t>(x) + length, area_.width)};
     for (std::uint32_t col{x}; col < end; ++col) {
-        static_cast<void>(put(static_cast<std::uint16_t>(col), y, ch, style));
+        static_cast<void>(put(static_cast<std::uint16_t>(col), y, ch, style));  // what is outside is cut off
     }
 }
 
@@ -208,7 +209,7 @@ void Canvas::vline(const std::uint16_t x, const std::uint16_t y, const std::uint
                    const term::Style& style) noexcept {
     const std::uint32_t end{std::min<std::uint32_t>(static_cast<std::uint32_t>(y) + length, area_.height)};
     for (std::uint32_t row{y}; row < end; ++row) {
-        static_cast<void>(put(x, static_cast<std::uint16_t>(row), ch, style));
+        static_cast<void>(put(x, static_cast<std::uint16_t>(row), ch, style));  // what is outside is cut off
     }
 }
 
@@ -225,16 +226,17 @@ void Canvas::box(const Rect& r, const BoxStyle box, const term::Style& style, co
     hline(static_cast<std::uint16_t>(r.x + 1U), bottom, inner_w, g.horizontal, style);
     vline(r.x, static_cast<std::uint16_t>(r.y + 1U), inner_h, g.vertical, style);
     vline(right, static_cast<std::uint16_t>(r.y + 1U), inner_h, g.vertical, style);
-    static_cast<void>(put(r.x, r.y, g.top_left, style));
-    static_cast<void>(put(right, r.y, g.top_right, style));
-    static_cast<void>(put(r.x, bottom, g.bottom_left, style));
-    static_cast<void>(put(right, bottom, g.bottom_right, style));
+    static_cast<void>(put(r.x, r.y, g.top_left, style));           // what is outside is cut off
+    static_cast<void>(put(right, r.y, g.top_right, style));        // what is outside is cut off
+    static_cast<void>(put(r.x, bottom, g.bottom_left, style));     // what is outside is cut off
+    static_cast<void>(put(right, bottom, g.bottom_right, style));  // what is outside is cut off
     // The title sits from x + 2 to the cell before the right corner: width - 3 cells.
     if ((!title.empty()) && (r.width >= 6U)) {
         std::string padded{" "};
         padded.append(title);
         padded.push_back(' ');
         const std::string fitted{fit_text(padded, static_cast<std::uint16_t>(r.width - 3U))};
+        // Ignored: what is outside is cut off.
         static_cast<void>(this->text(static_cast<std::uint16_t>(r.x + 2U), r.y, fitted, style));
     }
 }

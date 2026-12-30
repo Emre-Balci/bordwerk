@@ -203,7 +203,7 @@ public:
         } else if (event.key == term::Key::kEnter) {
             choose(app);
         } else {
-            static_cast<void>(handle_input(event));
+            static_cast<void>(handle_input(event));  // the last one asked
         }
         return true;
     }
