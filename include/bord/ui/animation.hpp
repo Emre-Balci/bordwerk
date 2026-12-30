@@ -19,7 +19,8 @@ enum class Ease : std::uint8_t { kLinear, kInQuad, kOutQuad, kInOutQuad, kOutCub
 /// A value moving from one number to another over a duration.
 class Tween final {
 public:
-    Tween() noexcept = default;
+    /// Not `= default`: chrono types are not noexcept in the C++ library of GCC 9, which would then delete it.
+    Tween() noexcept {}  // NOLINT(modernize-use-equals-default,hicpp-use-equals-default): above
     /// A finished tween at @p value.
     explicit Tween(float value) noexcept : from_{value}, to_{value} {}
 
@@ -47,7 +48,8 @@ private:
 /// Counts frames and elapsed time; gives a phase in [0, 1) for looping effects (blink, glint, spin).
 class FrameClock final {
 public:
-    FrameClock() noexcept = default;
+    /// Not `= default`: chrono types are not noexcept in the C++ library of GCC 9, which would then delete it.
+    FrameClock() noexcept {}  // NOLINT(modernize-use-equals-default,hicpp-use-equals-default): above
     void update(takt::Duration dt) noexcept;
     [[nodiscard]] takt::Duration elapsed() const noexcept { return elapsed_; }
     [[nodiscard]] std::uint64_t frames() const noexcept { return frames_; }
