@@ -103,7 +103,8 @@ std::string command_manifest(const std::string& params) {
 
 /// What make_invocation() says to @p value for the only parameter of @p registry's only command; empty when it is good.
 std::string verdict(const Registry& registry, const std::string& value) {
-    const CommandSpec& command{registry.commands()[0U]};
+    const takt::Span<const CommandSpec> commands{registry.commands()};  // named: GCC 13 takes a temporary for the owner
+    const CommandSpec& command{commands[0U]};
     const std::vector<std::pair<std::string, std::string>> values{{command.params.front().name, value}};
     const CancelToken cancel{};
     Invocation invocation{};
