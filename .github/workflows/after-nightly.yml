@@ -15,6 +15,6 @@ permissions:
 
 jobs:
   gate:
-    uses: Emre-Balci/hemmwerk/.github/workflows/after-nightly.yml@54a2ed05cd3b0ce1224ed452e7b66dc3b0fb3fa0
+    uses: Emre-Balci/hemmwerk/.github/workflows/after-nightly.yml@cafc3cc693adfd86bd874378b41178e2a70478d0
     with:
       gate: hemmwerk

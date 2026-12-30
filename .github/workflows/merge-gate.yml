@@ -1,4 +1,4 @@
-# Everything that must pass before a merge. The checks are in the submodule hemmwerk, and 54a2ed05cd3b0ce1224ed452e7b66dc3b0fb3fa0 is its commit: the gate
+# Everything that must pass before a merge. The checks are in the submodule hemmwerk, and cafc3cc693adfd86bd874378b41178e2a70478d0 is its commit: the gate
 # fails if they differ. Make "gate / Merge gate" a required status check of the main branch.
 
 name: Merge gate
@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   gate:
-    uses: Emre-Balci/hemmwerk/.github/workflows/merge-gate.yml@54a2ed05cd3b0ce1224ed452e7b66dc3b0fb3fa0
+    uses: Emre-Balci/hemmwerk/.github/workflows/merge-gate.yml@cafc3cc693adfd86bd874378b41178e2a70478d0
     with:
       gate: hemmwerk
+      submodules: recursive # stb is a submodule of letterwerk

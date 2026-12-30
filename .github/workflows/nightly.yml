@@ -19,7 +19,8 @@ concurrency:
 
 jobs:
   gate:
-    uses: Emre-Balci/hemmwerk/.github/workflows/nightly.yml@54a2ed05cd3b0ce1224ed452e7b66dc3b0fb3fa0
+    uses: Emre-Balci/hemmwerk/.github/workflows/nightly.yml@cafc3cc693adfd86bd874378b41178e2a70478d0
     with:
       gate: hemmwerk
+      submodules: recursive # stb is a submodule of letterwerk
       fuzz_seconds: ${{ inputs.fuzz_seconds || '7200' }}
